@@ -55,8 +55,9 @@ export default function EditCourseDialog({
   const [locationType, setLocationType] = useState<"in_person" | "online" | "hybrid">("in_person");
   const [isFree, setIsFree] = useState(true);
   const [price, setPrice] = useState(0);
-  const [ageStart, setAgeStart] = useState(15);
-  const [ageEnd, setAgeEnd] = useState(35);
+  const [currency, setCurrency] = useState<string>("USD");
+  const [ageStart, setAgeStart] = useState<number | string>("");
+  const [ageEnd, setAgeEnd] = useState<number | string>("");
   const [links, setLinks] = useState("");
   const [keys, setKeys] = useState("");
   const [imageUrl, setImageUrl] = useState("");
@@ -87,8 +88,13 @@ export default function EditCourseDialog({
           const free = c.pricing?.isFree ?? (c.price === 0 || !c.price);
           setIsFree(free);
           setPrice(c.pricing?.cost || c.price || 0);
-          setAgeStart(c.age?.start || 15);
-          setAgeEnd(c.age?.end || 35);
+          setCurrency(c.pricing?.currency || "USD");
+
+          const rawStart = c.ageEligibility?.start ?? c.age?.start;
+          const rawEnd = c.ageEligibility?.end ?? c.age?.end;
+          const hasAge = (Number(rawStart) > 0) || (Number(rawEnd) > 0 && Number(rawEnd) < 100);
+          setAgeStart(hasAge && Number(rawStart) > 0 ? Number(rawStart) : "");
+          setAgeEnd(hasAge && Number(rawEnd) > 0 && Number(rawEnd) < 100 ? Number(rawEnd) : "");
 
           const linksVal = Array.isArray(c.links) ? c.links.join("\n") : c.links || "";
           setLinks(linksVal);
@@ -96,7 +102,7 @@ export default function EditCourseDialog({
           const keysVal = Array.isArray(c.keys) ? c.keys.join(", ") : c.keys || "";
           setKeys(keysVal);
 
-          if (typeof c.image === "string" && c.image.startsWith("http")) {
+          if (typeof c.image === "string" && (c.image.startsWith("http") || c.image.startsWith("/api/blob") || c.image.startsWith("/"))) {
             setImageUrl(c.image);
           } else {
             setImageUrl("");
@@ -175,13 +181,21 @@ export default function EditCourseDialog({
         pricing: {
           isFree,
           cost: isFree ? 0 : Number(price) || 0,
-          currency: "USD",
+          currency: currency || "USD",
           stipendProvided: false,
         },
-        age: {
-          start: Number(ageStart) || 15,
-          end: Number(ageEnd) || 35,
-        },
+        ageEligibility: (Number(ageStart) > 0 || (Number(ageEnd) > 0 && Number(ageEnd) < 100))
+          ? {
+              start: Math.min(100, Math.max(0, Number(ageStart) || 0)),
+              end: Math.min(100, Math.max(0, Number(ageEnd) || 100)),
+            }
+          : { start: 0, end: 100 },
+        age: (Number(ageStart) > 0 || (Number(ageEnd) > 0 && Number(ageEnd) < 100))
+          ? {
+              start: Math.min(100, Math.max(0, Number(ageStart) || 0)),
+              end: Math.min(100, Math.max(0, Number(ageEnd) || 100)),
+            }
+          : null,
         links: links.split(/[\n,]+/).map((l) => l.trim()).filter(Boolean),
         keys: keys.split(/[,،]+/).map((k) => k.trim()).filter(Boolean),
         image: imageUrl.trim(),
@@ -284,13 +298,13 @@ export default function EditCourseDialog({
               </div>
 
               {/* 3. Location Type & Pricing */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-4">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-slate-700">نوع الحضور</Label>
                   <select
                     value={locationType}
                     onChange={(e: any) => setLocationType(e.target.value)}
-                    className="w-full h-10 px-3 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:border-[#123D3A]"
+                    className="w-full h-10 px-3 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:border-[#123D3A] focus:ring-2 focus:ring-[#123D3A]/10 transition cursor-pointer"
                   >
                     <option value="in_person">حضوري في المركز</option>
                     <option value="online">عن بعد (أونلاين)</option>
@@ -298,65 +312,98 @@ export default function EditCourseDialog({
                   </select>
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <Label className="text-xs font-bold text-slate-700">التكلفة والرسوم</Label>
-                  <div className="flex items-center gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         setIsFree(true);
                         setPrice(0);
                       }}
-                      className={`flex-1 h-10 rounded-xl text-xs font-bold border transition ${
+                      className={`h-10 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
                         isFree
-                          ? "bg-emerald-600 text-white border-emerald-600"
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
                           : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                       }`}
                     >
-                      مجاني بالكامل
+                      <CheckCircle2 className={`w-3.5 h-3.5 ${isFree ? "text-white" : "text-slate-400"}`} />
+                      <span>مجاني بالكامل</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsFree(false)}
-                      className={`flex-1 h-10 rounded-xl text-xs font-bold border transition ${
+                      className={`h-10 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
                         !isFree
-                          ? "bg-[#D58A38] text-white border-[#D58A38]"
+                          ? "bg-[#D58A38] text-white border-[#D58A38] shadow-xs"
                           : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                       }`}
                     >
-                      مأجور ($)
+                      <DollarSign className={`w-3.5 h-3.5 ${!isFree ? "text-white" : "text-slate-400"}`} />
+                      <span>مأجور / رسوم تسجيل</span>
                     </button>
-                    {!isFree && (
-                      <Input
-                        type="number"
-                        min={1}
-                        value={price || ""}
-                        onChange={(e) => setPrice(Number(e.target.value) || 0)}
-                        placeholder="$"
-                        className="w-20 h-10 text-xs font-mono font-bold text-center rounded-xl border-slate-200"
-                      />
-                    )}
                   </div>
+
+                  {/* عند اختيار مأجور: يظهر تحته مباشرة حقل التكلفة ونوع العملة */}
+                  {!isFree && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-amber-50/60 border border-amber-200/80 animate-in fade-in slide-in-from-top-1 duration-200">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-700 block">
+                          قيمة الرسوم / التكلفة
+                        </label>
+                        <Input
+                          type="number"
+                          min={1}
+                          value={price || ""}
+                          onChange={(e) => setPrice(Number(e.target.value) || 0)}
+                          placeholder="أدخل المبلغ المطلوب"
+                          className="h-10 text-xs font-bold rounded-xl border-slate-200 bg-white"
+                          required={!isFree}
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-700 block">
+                          نوع العملة
+                        </label>
+                        <select
+                          value={currency}
+                          onChange={(e) => setCurrency(e.target.value)}
+                          className="w-full h-10 px-3 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:border-[#123D3A] cursor-pointer"
+                        >
+                          <option value="USD">دولار أمريكي ($)</option>
+                          <option value="TRY">ليرة تركية (₺)</option>
+                          <option value="SYP">ليرة سورية (ل.س)</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
               {/* 4. Age Eligibility */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">العمر من</Label>
+                  <Label className="text-xs font-bold text-slate-700">العمر من (اختياري)</Label>
                   <Input
                     type="number"
-                    value={ageStart || ""}
-                    onChange={(e) => setAgeStart(Number(e.target.value) || 0)}
+                    min={0}
+                    max={100}
+                    value={ageStart}
+                    onChange={(e) => setAgeStart(e.target.value === "" ? "" : Number(e.target.value))}
+                    placeholder="مثال: 16"
                     className="h-10 text-xs text-center rounded-xl border-slate-200"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">العمر إلى</Label>
+                  <Label className="text-xs font-bold text-slate-700">العمر إلى (حد أقصى 100)</Label>
                   <Input
                     type="number"
-                    value={ageEnd || ""}
-                    onChange={(e) => setAgeEnd(Number(e.target.value) || 0)}
+                    min={0}
+                    max={100}
+                    value={ageEnd}
+                    onChange={(e) => setAgeEnd(e.target.value === "" ? "" : Math.min(100, Number(e.target.value)))}
+                    placeholder="مثال: 35"
                     className="h-10 text-xs text-center rounded-xl border-slate-200"
                   />
                 </div>
@@ -367,7 +414,7 @@ export default function EditCourseDialog({
                 <Label className="text-xs font-bold text-slate-700 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
                     <ImageIcon className="w-3.5 h-3.5 text-[#123D3A]" />
-                    <span>صورة أو بوستر الدورة (تخزين Vercel Blob)</span>
+                    <span>صورة أو بوستر الدورة التدريبية</span>
                   </span>
                   {isUploadingImage && (
                     <span className="text-[11px] text-[#123D3A] font-bold flex items-center gap-1">
@@ -378,35 +425,48 @@ export default function EditCourseDialog({
                 </Label>
 
                 {imageUrl ? (
-                  <div className="relative rounded-2xl border border-slate-200 overflow-hidden bg-slate-50 p-2 flex items-center gap-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={imageUrl}
-                      alt="Course preview"
-                      className="w-20 h-16 rounded-xl object-cover border border-slate-200 shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <span className="text-[11px] font-bold text-emerald-700 block mb-0.5 flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3" />
-                        صورة معتمدة على السحابة
-                      </span>
-                      <p className="text-[11px] text-slate-400 font-mono truncate" dir="ltr">
-                        {imageUrl}
-                      </p>
+                  <div className="relative rounded-2xl border border-slate-200 overflow-hidden bg-slate-900/5 p-3 flex flex-col items-center">
+                    <div className="w-full flex items-center justify-center max-h-[320px] overflow-hidden rounded-xl bg-white border border-slate-100 p-1">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={imageUrl}
+                        alt="بوستر الدورة"
+                        className="w-full max-h-[300px] object-contain rounded-lg"
+                      />
                     </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => setImageUrl("")}
-                      className="text-slate-400 hover:text-red-600 rounded-xl p-2 shrink-0"
-                    >
-                      <X className="w-4 h-4" />
-                    </Button>
+                    {/* تحكم بالصورة دون إظهار الرابط النصي */}
+                    <div className="w-full mt-3 flex items-center justify-between">
+                      <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        تم تثبيت الصورة الحالية للدورة
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <label className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 transition cursor-pointer shadow-2xs">
+                          تغيير الصورة
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleImageFileChange}
+                            className="hidden"
+                            disabled={isUploadingImage}
+                          />
+                        </label>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => setImageUrl("")}
+                          className="text-rose-600 hover:bg-rose-50 rounded-xl text-xs font-bold h-8 px-2.5"
+                        >
+                          <X className="w-3.5 h-3.5 ml-1" />
+                          حذف الصورة
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 ) : (
-                  <label className="border-2 border-dashed border-slate-200 hover:border-[#123D3A]/40 bg-slate-50/50 hover:bg-slate-50 transition p-4 rounded-2xl flex flex-col items-center justify-center gap-2 cursor-pointer">
-                    <Upload className="w-5 h-5 text-slate-400" />
-                    <span className="text-xs font-bold text-slate-600">
+                  <label className="border-2 border-dashed border-slate-200 hover:border-[#123D3A]/40 bg-slate-50/50 hover:bg-slate-50 transition p-6 rounded-2xl flex flex-col items-center justify-center gap-2 cursor-pointer">
+                    <Upload className="w-6 h-6 text-slate-400" />
+                    <span className="text-xs font-bold text-slate-700">
                       اضغط لاختيار صورة جديدة لرفعها على Vercel Blob
                     </span>
                     <span className="text-[11px] text-slate-400">PNG, JPG, WebP حتى 5MB</span>

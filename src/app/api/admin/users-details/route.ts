@@ -35,9 +35,16 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const district = searchParams.get('district');
-    if (district && district !== 'All') {
-      conditions.push({ District: district });
+    const district = searchParams.get('district')?.trim();
+    if (district && district !== 'All' && district !== 'all' && district !== 'الكل') {
+      conditions.push({
+        $or: [
+          { District: district },
+          { city: district },
+          { city: { $regex: district, $options: 'i' } },
+          { District: { $regex: district, $options: 'i' } },
+        ],
+      });
     }
 
     const dateFilterParam = searchParams.get('date_filter');

@@ -31,6 +31,7 @@ async function AsyncCourseList() {
             pricing: {
                 isFree: c.pricing?.isFree ?? (c.price === 0),
                 cost: c.pricing?.cost ?? c.price ?? 0,
+                currency: c.pricing?.currency || "USD",
             },
             providingEntity: {
                 name: c.providingEntity?.name || "",

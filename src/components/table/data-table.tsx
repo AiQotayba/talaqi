@@ -16,6 +16,8 @@ import {
   Loader2,
   GripVertical,
   Check,
+  LayoutGrid,
+  Table as TableIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -96,6 +98,9 @@ export interface DataTableProps<T extends Record<string, any>> {
   enableReorder?: boolean;
   reorderEndpoint?: string;
   extraHeaderActions?: React.ReactNode;
+  renderMobileCard?: (row: T) => React.ReactNode;
+  allowViewToggle?: boolean;
+  defaultViewMode?: "table" | "card";
 }
 
 interface PaginationMeta {
@@ -199,6 +204,9 @@ function DataTableInner<T extends Record<string, any>>({
   enableReorder = false,
   reorderEndpoint,
   extraHeaderActions,
+  renderMobileCard,
+  allowViewToggle = true,
+  defaultViewMode = "table",
 }: DataTableProps<T>) {
   const router = useRouter();
   const pathname = usePathname();
@@ -229,6 +237,29 @@ function DataTableInner<T extends Record<string, any>>({
   const [reorderedData, setReorderedData] = React.useState<T[]>([]);
   const [draggedIndex, setDraggedIndex] = React.useState<number | null>(null);
   const [isSavingOrder, setIsSavingOrder] = React.useState(false);
+
+  // View mode: 'card' (grid) or 'table'. Defaults to 'card' on mobile, 'table' on desktop.
+  const [viewMode, setViewMode] = React.useState<"card" | "table">(defaultViewMode);
+  const [isMobile, setIsMobile] = React.useState(false);
+  const userChangedViewMode = React.useRef(false);
+
+  React.useEffect(() => {
+    const checkMobile = () => {
+      const mobile = window.innerWidth < 768;
+      setIsMobile(mobile);
+      // Only set initial viewMode if not explicitly toggled by user
+      if (!userChangedViewMode.current) {
+        if (mobile) {
+          setViewMode("card");
+        } else {
+          setViewMode(defaultViewMode);
+        }
+      }
+    };
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, [defaultViewMode]);
 
   const resolvedReorderEndpoint = React.useMemo(
     () => reorderEndpoint ?? `${apiEndpoint.replace(/\?.*$/, "")}/reorder`,
@@ -544,6 +575,44 @@ function DataTableInner<T extends Record<string, any>>({
         <div className="flex flex-wrap items-center gap-2">
           {extraHeaderActions}
 
+          {/* View toggle (Grid / Cards vs Table) */}
+          {allowViewToggle && renderMobileCard && (
+            <div className="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200">
+              <button
+                type="button"
+                onClick={() => {
+                  userChangedViewMode.current = true;
+                  setViewMode("card");
+                }}
+                className={cn(
+                  "p-1.5 rounded-lg transition",
+                  viewMode === "card"
+                    ? "bg-white text-[#123D3A] shadow-2xs"
+                    : "text-slate-400 hover:text-slate-700"
+                )}
+                title="عرض شبكة البطاقات (Grid)"
+              >
+                <LayoutGrid className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  userChangedViewMode.current = true;
+                  setViewMode("table");
+                }}
+                className={cn(
+                  "p-1.5 rounded-lg transition",
+                  viewMode === "table"
+                    ? "bg-white text-[#123D3A] shadow-2xs"
+                    : "text-slate-400 hover:text-slate-700"
+                )}
+                title="عرض جدول البيانات (Table)"
+              >
+                <TableIcon className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
           {enableReorder && !isReorderMode && (
             <Button
               type="button"
@@ -595,165 +664,210 @@ function DataTableInner<T extends Record<string, any>>({
         </div>
       </div>
 
-      {/* Table Container */}
-      <div className="rounded-2xl border border-border/80 bg-white shadow-xs overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent border-b border-border bg-[#F8F8F5]/80">
-              {enableReorder && isReorderMode && (
-                <TableHead className="w-10 text-muted-foreground font-semibold" />
-              )}
-              {columns.map((column) => (
-                <TableHead
-                  key={column.key}
-                  className={cn(
-                    "text-slate-700 font-bold text-xs sm:text-sm py-3.5",
-                    column.width,
-                    column.sortable && "cursor-pointer select-none hover:text-[#123D3A]"
-                  )}
-                  onClick={() => column.sortable && handleSort(column.key)}
-                >
+      {/* Content: Cards / Grid View (when viewMode === 'card') or Standard Table */}
+      {renderMobileCard && viewMode === "card" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {isLoading ? (
+            Array.from({ length: skeletonRows }).map((_, i) => (
+              <div
+                key={i}
+                className="p-4 rounded-2xl border border-slate-200/90 bg-white shadow-2xs space-y-3.5"
+              >
+                <div className="flex items-center gap-3">
+                  <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
+                  <div className="space-y-1.5 flex-1 min-w-0">
+                    <Skeleton className="h-4 w-3/5 rounded-md" />
+                    <Skeleton className="h-3 w-2/5 rounded-md" />
+                  </div>
+                </div>
+                <Skeleton className="h-7 w-full rounded-lg" />
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                  <Skeleton className="h-3.5 w-24 rounded-md" />
                   <div className="flex items-center gap-1.5">
-                    <span>{column.label}</span>
-                    {column.sortable && sortColumn === column.key && (
-                      <>
-                        {sortDirection === "asc" && (
-                          <ChevronUp className="h-3.5 w-3.5 text-[#123D3A]" />
-                        )}
-                        {sortDirection === "desc" && (
-                          <ChevronDown className="h-3.5 w-3.5 text-[#123D3A]" />
-                        )}
-                      </>
-                    )}
+                    <Skeleton className="h-7 w-7 rounded-lg" />
+                    <Skeleton className="h-7 w-7 rounded-lg" />
+                    <Skeleton className="h-7 w-7 rounded-lg" />
                   </div>
-                </TableHead>
-              ))}
-              {enableActions && (
-                <TableHead className="w-28 text-slate-700 font-bold text-xs sm:text-sm text-left pl-4">
-                  الإجراءات
-                </TableHead>
-              )}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              Array.from({ length: skeletonRows }).map((_, i) => (
-                <TableRow key={i} className="hover:bg-transparent border-b border-border/40">
-                  {columns.map((column) => (
-                    <TableCell key={column.key} className="py-3">
-                      <Skeleton className="h-5 w-full max-w-[180px] rounded-md" />
-                    </TableCell>
-                  ))}
-                  {enableActions && (
-                    <TableCell className="py-3">
-                      <div className="flex gap-1 justify-end">
-                        <Skeleton className="h-8 w-8 rounded-lg" />
-                        <Skeleton className="h-8 w-8 rounded-lg" />
-                      </div>
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))
-            ) : displayData.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={
-                    columns.length +
-                    (enableActions ? 1 : 0) +
-                    (enableReorder && isReorderMode ? 1 : 0)
-                  }
-                  className="h-40 text-center text-muted-foreground"
-                >
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
-                      <Filter className="h-5 w-5" />
-                    </div>
-                    <span className="font-medium text-sm text-slate-600">{emptyMessage}</span>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              displayData.map((row, rowIndex) => {
-                const rowKey = String(getRowId(row) || rowIndex);
-                return (
-                  <TableRow
-                    key={rowKey}
-                    draggable={enableReorder && isReorderMode}
-                    onDragStart={() => enableReorder && isReorderMode && handleDragStart(rowIndex)}
-                    onDragOver={enableReorder && isReorderMode ? handleDragOver : undefined}
-                    onDrop={(e) => enableReorder && isReorderMode && handleDrop(e, rowIndex)}
-                    onDragEnd={enableReorder && isReorderMode ? handleDragEnd : undefined}
+                </div>
+              </div>
+            ))
+          ) : displayData.length === 0 ? (
+            <div className="col-span-full rounded-2xl border border-border/80 bg-white p-8 text-center text-muted-foreground shadow-xs">
+              <div className="flex flex-col items-center justify-center gap-2">
+                <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
+                  <Filter className="h-5 w-5" />
+                </div>
+                <span className="font-medium text-sm text-slate-600">{emptyMessage}</span>
+              </div>
+            </div>
+          ) : (
+            displayData.map((row, rowIndex) => {
+              const rowKey = String(getRowId(row) || rowIndex);
+              return <React.Fragment key={rowKey}>{renderMobileCard(row)}</React.Fragment>;
+            })
+          )}
+        </div>
+      ) : (
+        /* Table Container */
+        <div className="rounded-2xl border border-border/80 bg-white shadow-xs overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent border-b border-border bg-[#F8F8F5]/80">
+                {enableReorder && isReorderMode && (
+                  <TableHead className="w-10 text-muted-foreground font-semibold" />
+                )}
+                {columns.map((column) => (
+                  <TableHead
+                    key={column.key}
                     className={cn(
-                      "border-b border-border/50 hover:bg-[#F8F8F5]/50 transition-colors",
-                      enableReorder && isReorderMode && "cursor-grab active:cursor-grabbing",
-                      draggedIndex === rowIndex && "opacity-50 bg-[#123D3A]/5"
+                      "text-slate-700 font-bold text-xs sm:text-sm py-3.5",
+                      column.width,
+                      column.sortable && "cursor-pointer select-none hover:text-[#123D3A]"
                     )}
+                    onClick={() => column.sortable && handleSort(column.key)}
                   >
-                    {enableReorder && isReorderMode && (
-                      <TableCell className="w-10 p-2 text-muted-foreground">
-                        <div
-                          className="flex cursor-grab active:cursor-grabbing touch-none"
-                          aria-hidden
-                        >
-                          <GripVertical className="h-4 w-4" />
-                        </div>
-                      </TableCell>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      <span>{column.label}</span>
+                      {column.sortable && sortColumn === column.key && (
+                        <>
+                          {sortDirection === "asc" && (
+                            <ChevronUp className="h-3.5 w-3.5 text-[#123D3A]" />
+                          )}
+                          {sortDirection === "desc" && (
+                            <ChevronDown className="h-3.5 w-3.5 text-[#123D3A]" />
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </TableHead>
+                ))}
+                {enableActions && (
+                  <TableHead className="w-28 text-slate-700 font-bold text-xs sm:text-sm text-left pl-4">
+                    الإجراءات
+                  </TableHead>
+                )}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                Array.from({ length: skeletonRows }).map((_, i) => (
+                  <TableRow key={i} className="hover:bg-transparent border-b border-border/40">
                     {columns.map((column) => (
-                      <TableCell key={column.key} className={cn("py-3 text-sm", column.className)}>
-                        {column.render
-                          ? column.render((row as any)[column.key], row, rowIndex)
-                          : String((row as any)[column.key] ?? "")}
+                      <TableCell key={column.key} className="py-3">
+                        <Skeleton className="h-5 w-full max-w-[180px] rounded-md" />
                       </TableCell>
                     ))}
                     {enableActions && (
                       <TableCell className="py-3">
-                        <div className="flex items-center justify-end gap-1">
-                          {actions?.custom && actions.custom(row)}
-
-                          {enableView && actions?.onView && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-slate-600 hover:text-[#123D3A] hover:bg-[#123D3A]/10 rounded-lg"
-                              title="عرض التفاصيل"
-                              onClick={() => actions.onView?.(row)}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {enableEdit && actions?.onEdit && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
-                              title="تعديل"
-                              onClick={() => actions.onEdit?.(row)}
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {enableDelete && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg"
-                              title="حذف"
-                              onClick={() => handleDeleteClick(row)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
+                        <div className="flex gap-1 justify-end">
+                          <Skeleton className="h-8 w-8 rounded-lg" />
+                          <Skeleton className="h-8 w-8 rounded-lg" />
                         </div>
                       </TableCell>
                     )}
                   </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
+                ))
+              ) : displayData.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={
+                      columns.length +
+                      (enableActions ? 1 : 0) +
+                      (enableReorder && isReorderMode ? 1 : 0)
+                    }
+                    className="h-40 text-center text-muted-foreground"
+                  >
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
+                        <Filter className="h-5 w-5" />
+                      </div>
+                      <span className="font-medium text-sm text-slate-600">{emptyMessage}</span>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                displayData.map((row, rowIndex) => {
+                  const rowKey = String(getRowId(row) || rowIndex);
+                  return (
+                    <TableRow
+                      key={rowKey}
+                      draggable={enableReorder && isReorderMode}
+                      onDragStart={() => enableReorder && isReorderMode && handleDragStart(rowIndex)}
+                      onDragOver={enableReorder && isReorderMode ? handleDragOver : undefined}
+                      onDrop={(e) => enableReorder && isReorderMode && handleDrop(e, rowIndex)}
+                      onDragEnd={enableReorder && isReorderMode ? handleDragEnd : undefined}
+                      className={cn(
+                        "border-b border-border/50 hover:bg-[#F8F8F5]/50 transition-colors",
+                        enableReorder && isReorderMode && "cursor-grab active:cursor-grabbing",
+                        draggedIndex === rowIndex && "opacity-50 bg-[#123D3A]/5"
+                      )}
+                    >
+                      {enableReorder && isReorderMode && (
+                        <TableCell className="w-10 p-2 text-muted-foreground">
+                          <div
+                            className="flex cursor-grab active:cursor-grabbing touch-none"
+                            aria-hidden
+                          >
+                            <GripVertical className="h-4 w-4" />
+                          </div>
+                        </TableCell>
+                      )}
+                      {columns.map((column) => (
+                        <TableCell key={column.key} className={cn("py-3 text-sm", column.className)}>
+                          {column.render
+                            ? column.render((row as any)[column.key], row, rowIndex)
+                            : String((row as any)[column.key] ?? "")}
+                        </TableCell>
+                      ))}
+                      {enableActions && (
+                        <TableCell className="py-3">
+                          <div className="flex items-center justify-end gap-1">
+                            {actions?.custom && actions.custom(row)}
+
+                            {enableView && actions?.onView && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-slate-600 hover:text-[#123D3A] hover:bg-[#123D3A]/10 rounded-lg"
+                                title="عرض التفاصيل"
+                                onClick={() => actions.onView?.(row)}
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                            )}
+                            {enableEdit && actions?.onEdit && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
+                                title="تعديل"
+                                onClick={() => actions.onEdit?.(row)}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                            )}
+                            {enableDelete && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                                title="حذف"
+                                onClick={() => handleDeleteClick(row)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
       {/* Pagination & Limit selector */}
       {pagination.total > 0 && (

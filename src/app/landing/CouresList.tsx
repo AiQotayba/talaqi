@@ -4,6 +4,8 @@ import Course from "@/models/Course";
 import CourseFeedWithFilter from "@/components/courses/CourseFeedWithFilter";
 import { ArrowLeft, Compass } from "lucide-react";
 
+export const revalidate = 300;
+
 export default async function CoursesList() {
     let courses: any[] = [];
     try {
@@ -25,6 +27,7 @@ export default async function CoursesList() {
             pricing: {
                 isFree: c.pricing?.isFree ?? (c.price === 0 || !c.price),
                 cost: c.pricing?.cost ?? c.price ?? 0,
+                currency: c.pricing?.currency || "USD",
             },
             providingEntity: {
                 name: c.providingEntity?.name || "",

@@ -70,6 +70,14 @@ export default function AddDefCourse({ nextStep, draftId }: AddDefCourseProps) {
   // Construct course object from parsed AI response
   const applyParsedCourse = (parsed: any, fallbackImage?: string) => {
     const resolvedImage = fallbackImage || (typeof res?.image === "string" ? res.image : "");
+    // Age handling: If not specified or covers entire lifespan (e.g. 0-100), do NOT set fake defaults
+    const parsedStart = Number(parsed.ageEligibility?.start);
+    const parsedEnd = Number(parsed.ageEligibility?.end);
+    const hasParsedAge = (parsedStart > 0) || (parsedEnd > 0 && parsedEnd < 100);
+    const resolvedAge = hasParsedAge
+      ? { start: parsedStart > 0 ? parsedStart : "", end: parsedEnd > 0 && parsedEnd <= 100 ? parsedEnd : 100 }
+      : { start: "", end: "" };
+
     const mappedCourse = {
       title: parsed.title || titleVal || "",
       context: parsed.context || contextVal || "",
@@ -84,7 +92,7 @@ export default function AddDefCourse({ nextStep, draftId }: AddDefCourseProps) {
         stipendProvided: parsed.stipendProvided || false,
         stipendNote: parsed.stipendNote || "",
       },
-      age: parsed.ageEligibility || { start: 16, end: 40 },
+      age: resolvedAge,
       nationality: parsed.nationalities?.[0] || "Syrian",
       keys: Array.isArray(parsed.keys) ? parsed.keys.join(", ") : "",
       links: Array.isArray(parsed.links) ? parsed.links.join(", ") : "",

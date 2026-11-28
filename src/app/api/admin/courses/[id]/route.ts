@@ -60,6 +60,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       }
     }
 
+    if (body.pricing) {
+      const curr = body.pricing.currency;
+      body.pricing.currency = curr === 'TRY' ? 'TRY' : curr === 'SYP' ? 'SYP' : 'USD';
+    }
+
     const updated = await Course.findByIdAndUpdate(id, body, { new: true });
     if (!updated) return NextResponse.json({ message: 'الدورة غير موجودة' }, { status: 404 });
     return NextResponse.json(updated);

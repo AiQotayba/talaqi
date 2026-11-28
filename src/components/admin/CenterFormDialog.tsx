@@ -290,10 +290,7 @@ export default function CenterFormDialog({
                       <span className="text-[11px] font-bold text-emerald-700 block mb-0.5 flex items-center gap-1">
                         <CheckCircle2 className="w-3 h-3" />
                         تم رفع الشعار بنجاح
-                      </span>
-                      <p className="text-[11px] text-slate-400 font-mono truncate" dir="ltr">
-                        {logoUrl}
-                      </p>
+                      </span> 
                     </div>
                     <Button
                       type="button"

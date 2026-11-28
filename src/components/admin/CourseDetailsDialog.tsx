@@ -153,18 +153,32 @@ export default function CourseDetailsDialog({
                     <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
                     {course.pricing?.isFree || course.price === 0
                       ? "منحة مجانية بالكامل"
-                      : `${course.pricing?.cost || course.price} دولار أمريكي`}
+                      : course.pricing?.currency === "TRY"
+                        ? `${(course.pricing?.cost || course.price).toLocaleString("ar-SY")} ليرة تركية`
+                        : course.pricing?.currency === "SYP"
+                          ? `${(course.pricing?.cost || course.price).toLocaleString("ar-SY")} ليرة سورية`
+                          : `${course.pricing?.cost || course.price} دولار أمريكي`}
                   </span>
                 </div>
 
-                {course.age && (course.age.start || course.age.end) && (
-                  <div className="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/50">
-                    <span className="text-slate-400 block text-[11px] mb-1">الفئة العمرية المستهدفة</span>
-                    <span className="font-bold text-slate-800">
-                      من {course.age.start || 15} إلى {course.age.end || 35} سنة
-                    </span>
-                  </div>
-                )}
+                {(() => {
+                  const start = course.ageEligibility?.start ?? course.age?.start;
+                  const end = course.ageEligibility?.end ?? course.age?.end;
+                  const hasAge = (Number(start) > 0) || (Number(end) > 0 && Number(end) < 100);
+                  if (!hasAge) return null;
+                  return (
+                    <div className="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/50">
+                      <span className="text-slate-400 block text-[11px] mb-1">الفئة العمرية المستهدفة</span>
+                      <span className="font-bold text-slate-800">
+                        {Number(start) > 0 && Number(end) > 0 && Number(end) < 100
+                          ? `من ${start} إلى ${end} سنة`
+                          : Number(start) > 0
+                            ? `من ${start} سنة فما فوق`
+                            : `حتى ${end} سنة`}
+                      </span>
+                    </div>
+                  );
+                })()}
 
                 {course.createdAt && (
                   <div className="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/50">

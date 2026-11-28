@@ -14,6 +14,9 @@ import { connectToDatabase } from '@/lib/db';
 import Slider from '@/models/Slider';
 import Section from '@/models/Section';
 
+// Auto-revalidate homepage every 5 minutes (300 seconds)
+export const revalidate = 300;
+
 export default async function Home() {
     let sliders: any[] = [];
     let sections: any[] = [];

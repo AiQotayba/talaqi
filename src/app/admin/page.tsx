@@ -9,19 +9,19 @@ import {
   FileEdit,
   UserCheck,
   Sparkles,
-  ArrowLeft,
-  Calendar,
+  ChevronLeft,
   MessageCircle,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  Plus,
+  Send,
+  Building2,
+  Layers,
   BarChart3,
+  ExternalLink,
+  MapPin,
+  Phone,
+  Users,
+  Sliders,
 } from "lucide-react";
 import StudentRegistrationChart, { DayDataPoint } from "@/components/charts/StudentRegistrationChart";
-import PeriodSelector from "@/components/dashboard/PeriodSelector";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 
 interface AdminHomeProps {
   searchParams?: Promise<{
@@ -85,7 +85,7 @@ export default async function HomeAdmin({ searchParams }: AdminHomeProps) {
     courseDateFilter.createdAt = { $gte: startDate };
   }
 
-  // Student filter (checks both createdAt and create_at)
+  // Student filter
   const studentDateFilter: any = {};
   if (startDate && endDate) {
     studentDateFilter.$or = [
@@ -105,6 +105,7 @@ export default async function HomeAdmin({ searchParams }: AdminHomeProps) {
   let chartData: DayDataPoint[] = [];
   let pendingDrafts: any[] = [];
   let recentStudents: any[] = [];
+  let recentCourses: any[] = [];
 
   try {
     await connectToDatabase();
@@ -115,6 +116,7 @@ export default async function HomeAdmin({ searchParams }: AdminHomeProps) {
       studentsInPeriod,
       rawDrafts,
       rawStudents,
+      rawCourses,
       allPeriodStudents,
     ] = await Promise.all([
       // 1. Courses created in period
@@ -140,7 +142,7 @@ export default async function HomeAdmin({ searchParams }: AdminHomeProps) {
         .sort({ createdAt: -1 })
         .limit(4)
         .lean(),
-      // 5. Latest student inquiries in this period
+      // 5. Latest student inquiries
       UserDetails.find({
         deleteState: { $ne: true },
         ...studentDateFilter,
@@ -148,7 +150,14 @@ export default async function HomeAdmin({ searchParams }: AdminHomeProps) {
         .sort({ createdAt: -1, create_at: -1 })
         .limit(6)
         .lean(),
-      // 6. All students in period for Chart aggregation
+      // 6. Latest approved courses
+      Course.find({
+        deleteState: { $ne: true },
+      })
+        .sort({ createdAt: -1 })
+        .limit(4)
+        .lean(),
+      // 7. All students in period for Chart aggregation
       UserDetails.find({
         deleteState: { $ne: true },
         ...studentDateFilter,
@@ -163,10 +172,10 @@ export default async function HomeAdmin({ searchParams }: AdminHomeProps) {
     periodStudentsCount = studentsInPeriod;
     pendingDrafts = JSON.parse(JSON.stringify(rawDrafts));
     recentStudents = JSON.parse(JSON.stringify(rawStudents));
+    recentCourses = JSON.parse(JSON.stringify(rawCourses));
 
     // Build chart data depending on period
     if (period === "day") {
-      // 8 time slots across the 24 hours of today
       const slots = [
         { label: "12 ص", startH: 0, endH: 2 },
         { label: "3 ص", startH: 3, endH: 5 },
@@ -193,7 +202,6 @@ export default async function HomeAdmin({ searchParams }: AdminHomeProps) {
         };
       });
     } else if (period === "week") {
-      // 7 days of the current week (Sunday to Saturday)
       const dayNames = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
       const startOfWeek = new Date(startDate || now);
       const weekPoints: DayDataPoint[] = [];
@@ -224,7 +232,6 @@ export default async function HomeAdmin({ searchParams }: AdminHomeProps) {
       }
       chartData = weekPoints;
     } else if (period === "month") {
-      // All days of the current month
       const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
       const monthPoints: DayDataPoint[] = [];
 
@@ -248,81 +255,7 @@ export default async function HomeAdmin({ searchParams }: AdminHomeProps) {
         });
       }
       chartData = monthPoints;
-    } else if (period === "30days") {
-      // 30 days back from today
-      const days30: DayDataPoint[] = [];
-      for (let i = 29; i >= 0; i--) {
-        const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-        const dYear = d.getFullYear();
-        const dMonth = d.getMonth();
-        const dDate = d.getDate();
-
-        let count = 0;
-        allPeriodStudents.forEach((student: any) => {
-          const sDate = new Date(student.createdAt || student.create_at);
-          if (
-            sDate.getFullYear() === dYear &&
-            sDate.getMonth() === dMonth &&
-            sDate.getDate() === dDate
-          ) {
-            count++;
-          }
-        });
-
-        days30.push({
-          date: `${dDate}/${dMonth + 1}`,
-          label: `${dDate}/${dMonth + 1}`,
-          count,
-        });
-      }
-      chartData = days30;
-    } else if (period === "custom" && startDate && endDate) {
-      // Custom date range: days if <= 31, otherwise group by week/month
-      const diffMs = endDate.getTime() - startDate.getTime();
-      const diffDays = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-
-      if (diffDays <= 31) {
-        const customDays: DayDataPoint[] = [];
-        for (let i = 0; i < diffDays; i++) {
-          const d = new Date(startDate.getTime() + i * 24 * 60 * 60 * 1000);
-          const dYear = d.getFullYear();
-          const dMonth = d.getMonth();
-          const dDate = d.getDate();
-
-          let count = 0;
-          allPeriodStudents.forEach((student: any) => {
-            const sDate = new Date(student.createdAt || student.create_at);
-            if (
-              sDate.getFullYear() === dYear &&
-              sDate.getMonth() === dMonth &&
-              sDate.getDate() === dDate
-            ) {
-              count++;
-            }
-          });
-
-          customDays.push({
-            date: `${dDate}/${dMonth + 1}`,
-            label: `${dDate}/${dMonth + 1}`,
-            count,
-          });
-        }
-        chartData = customDays;
-      } else {
-        const monthsMap = new Map<string, number>();
-        allPeriodStudents.forEach((student: any) => {
-          const sDate = new Date(student.createdAt || student.create_at);
-          const key = `${sDate.getMonth() + 1}/${sDate.getFullYear().toString().slice(2)}`;
-          monthsMap.set(key, (monthsMap.get(key) || 0) + 1);
-        });
-        chartData = Array.from(monthsMap.entries()).map(([label, count]) => ({
-          date: label,
-          label,
-          count,
-        }));
-      }
     } else {
-      // All time grouped by month/year
       const monthsMap = new Map<string, number>();
       allPeriodStudents.forEach((student: any) => {
         const sDate = new Date(student.createdAt || student.create_at);
@@ -336,7 +269,7 @@ export default async function HomeAdmin({ searchParams }: AdminHomeProps) {
       }));
     }
   } catch (error: any) {
-    console.error("Error loading fast admin dashboard stats:", error);
+    console.error("Error loading admin dashboard stats:", error);
   }
 
   const formatCleanPhone = (phone: string) => {
@@ -347,233 +280,357 @@ export default async function HomeAdmin({ searchParams }: AdminHomeProps) {
     return clean;
   };
 
+  // Main Categories: Horizontal Row with Scroll
+  const MAIN_CATEGORIES = [
+    {
+      title: "طلبات الطلاب",
+      href: "/admin/users-details",
+      icon: UserCheck,
+      bg: "bg-purple-50 hover:bg-purple-100/80 border-purple-100 text-purple-700",
+      iconColor: "text-purple-600",
+      badgeCount: periodStudentsCount,
+    },
+    {
+      title: "الدورات والتدريبات",
+      href: "/admin/courses",
+      icon: BookOpen,
+      bg: "bg-[#E2ECE9] hover:bg-[#C5D8D3]/80 border-[#206C63]/20 text-[#123D3A]",
+      iconColor: "text-[#206C63]",
+      badgeText: "قريباً",
+    },
+    {
+      title: "إرسال للطلاب",
+      href: "/admin/send-training",
+      icon: Send,
+      bg: "bg-emerald-50 hover:bg-emerald-100/80 border-emerald-100 text-emerald-800",
+      iconColor: "text-emerald-700",
+    },
+    {
+      title: "مسودات ومقترحات",
+      href: "/admin/def-courses",
+      icon: FileEdit,
+      bg: "bg-amber-50 hover:bg-amber-100/80 border-amber-100 text-amber-800",
+      iconColor: "text-[#D58A38]",
+      badgeCount: pendingDefCoursesCount,
+    },
+    {
+      title: "توليد دورة AI",
+      href: "/admin/ai-course",
+      icon: Sparkles,
+      bg: "bg-rose-50 hover:bg-rose-100/80 border-rose-100 text-rose-700",
+      iconColor: "text-rose-600",
+    },
+    {
+      title: "المراكز والمنظمات",
+      href: "/admin/centers",
+      icon: Building2,
+      bg: "bg-sky-50 hover:bg-sky-100/80 border-sky-100 text-sky-800",
+      iconColor: "text-sky-700",
+      badgeText: "قريباً",
+    },
+    {
+      title: "أقسام الدورات",
+      href: "/admin/sections",
+      icon: Layers,
+      bg: "bg-indigo-50 hover:bg-indigo-100/80 border-indigo-100 text-indigo-700",
+      iconColor: "text-indigo-600",
+      badgeText: "قريباً",
+    },
+    {
+      title: "التحليلات الشاملة",
+      href: "/admin/stats",
+      icon: BarChart3,
+      bg: "bg-teal-50 hover:bg-teal-100/80 border-teal-100 text-teal-800",
+      iconColor: "text-teal-700",
+      badgeText: "قريباً",
+    },
+    {
+      title: "المستخدمين والمدراء",
+      href: "/admin/users",
+      icon: Users,
+      bg: "bg-slate-50 hover:bg-slate-100/80 border-slate-200 text-slate-800",
+      iconColor: "text-slate-700",
+      badgeText: "قريباً",
+    },
+    {
+      title: "السلايدات والإعلانات",
+      href: "/admin/sliders",
+      icon: Sliders,
+      bg: "bg-orange-50 hover:bg-orange-100/80 border-orange-100 text-orange-800",
+      iconColor: "text-orange-700",
+      badgeText: "قريباً",
+    },
+  ];
+
   return (
-    <div className="space-y-4">
-      {/* 1. Header: Clean & Action-Oriented without filler text */}
-      <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:px-5 sm:py-3 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
-            لوحة التحكم والمؤشرات الأسبوعية
-          </h1>
-          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-            {periodLabel}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
+    <div className="space-y-6 pb-12">
+      {/* 1. SECTION: الأقسام الرئيسية (مع شارات أرقام الإحصائيات كـ Notification) */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs sm:text-sm font-black text-slate-800 tracking-tight">
+            الأقسام الرئيسية
+          </h3>
           <Link
-            href="/admin/stats"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#123D3A] bg-[#123D3A]/10 hover:bg-[#123D3A]/15 transition"
+            href="/admin/sections"
+            className="text-xs font-bold text-[#206C63] hover:text-[#123D3A] flex items-center gap-1 transition"
           >
-            <BarChart3 className="w-3.5 h-3.5" />
-            <span>التحليلات الشاملة</span>
+            <span>عرض الكل</span>
+            <ChevronLeft className="w-3.5 h-3.5" />
           </Link>
-
-          <PeriodSelector
-            currentPeriod={period}
-            initialFrom={from}
-            initialTo={to}
-          />
         </div>
-      </div>
 
-      {/* 2. Duolingo-style Side-by-Side Grid: Analytics on Right, Latest Student Forms on Left */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Right Column (7 cols): KPIs & Weekly Registration Chart */}
-        <div className="lg:col-span-7 space-y-4">
-          {/* KPI Cards Row */}
-          <div className="grid grid-cols-3 gap-3">
-            {/* Card 1: Courses */}
-            <Link
-              href="/admin/courses"
-              className="group p-3 rounded-2xl bg-white border border-slate-200/90 hover:border-[#123D3A]/40 transition shadow-2xs flex flex-col justify-between"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-700">التدريبات</span>
-                <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                  <BookOpen className="w-4 h-4" />
+        {/* Horizontal Scrollable Categories Container */}
+        <div className="flex items-center gap-3 sm:gap-4 overflow-x-auto pb-2 pt-1 scroll-smooth no-scrollbar">
+          {MAIN_CATEGORIES.map((cat, idx) => {
+            const Icon = cat.icon;
+            return (
+              <Link
+                key={idx}
+                href={cat.href}
+                className="shrink-0 flex flex-col items-center gap-2 group p-1 transition hover:-translate-y-0.5"
+              >
+                <div className="relative">
+                  <div
+                    className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl sm:rounded-3xl border flex items-center justify-center transition-all duration-200 shadow-2xs group-hover:shadow-md ${cat.bg}`}
+                  >
+                    <Icon className={`w-6 h-6 sm:w-7 sm:h-7 transition-transform duration-200 group-hover:scale-110 ${cat.iconColor}`} />
+                  </div>
+                  {cat.badgeText ? (
+                    <span className="absolute -top-1.5 -right-1 px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-700 text-[10px] font-black border border-slate-200/90 shadow-2xs whitespace-nowrap">
+                      {cat.badgeText}
+                    </span>
+                  ) : typeof cat.badgeCount === "number" ? (
+                    <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-[#123D3A] text-white text-[11px] font-black font-mono flex items-center justify-center shadow-xs border-2 border-white ring-1 ring-black/5 animate-in fade-in zoom-in">
+                      {cat.badgeCount}
+                    </span>
+                  ) : null}
                 </div>
-              </div>
-              <span className="text-2xl font-black text-slate-900 font-mono mt-2">
-                {coursesCount}
-              </span>
-            </Link>
+                <span className="text-[11px] sm:text-xs font-bold text-slate-700 group-hover:text-slate-950 text-center whitespace-nowrap">
+                  {cat.title}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
 
-            {/* Card 2: Drafts */}
-            <Link
-              href="/admin/def-courses"
-              className="group p-3 rounded-2xl bg-white border border-slate-200/90 hover:border-amber-400/50 transition shadow-2xs flex flex-col justify-between"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-700">المسودات</span>
-                <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-                  <FileEdit className="w-4 h-4" />
-                </div>
-              </div>
-              <span className="text-2xl font-black text-slate-900 font-mono mt-2">
-                {pendingDefCoursesCount}
-              </span>
-            </Link>
 
-            {/* Card 3: Student Requests */}
-            <Link
-              href="/admin/users-details"
-              className="group p-3 rounded-2xl bg-white border border-slate-200/90 hover:border-purple-400/50 transition shadow-2xs flex flex-col justify-between"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-700">طلبات الطلاب</span>
-                <div className="w-7 h-7 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center">
-                  <UserCheck className="w-4 h-4" />
-                </div>
-              </div>
-              <span className="text-2xl font-black text-slate-900 font-mono mt-2">
-                {periodStudentsCount}
-              </span>
-            </Link>
-          </div>
 
-          {/* Weekly Interactive Registration Chart */}
+      {/* 3. SECTION: إحصائيات وأحدث طلبات الطلاب */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Right side: Chart */}
+        <div className="lg:col-span-7">
           <StudentRegistrationChart
             data={chartData}
             periodLabel={periodLabel}
+            totalCount={periodStudentsCount}
           />
-
-          {/* Pending Drafts Box under Chart if any */}
-          {pendingDrafts.length > 0 && (
-            <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                  <FileEdit className="w-3.5 h-3.5 text-amber-600" />
-                  <span>مسودات تدريبية بانتظار الاعتماد ({pendingDefCoursesCount})</span>
-                </h3>
-                <Link
-                  href="/admin/def-courses"
-                  className="text-[11px] font-bold text-[#123D3A] hover:underline flex items-center gap-1"
-                >
-                  <span>عرض الكل</span>
-                  <ArrowLeft className="w-3 h-3" />
-                </Link>
-              </div>
-
-              <div className="space-y-2">
-                {pendingDrafts.slice(0, 3).map((draft: any) => {
-                  const idStr = draft._id.toString();
-                  return (
-                    <div
-                      key={idStr}
-                      className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-slate-800 truncate">
-                          {draft.title || draft.rawText?.slice(0, 35) || "مسودة مقترح"}
-                        </h4>
-                        <span className="text-[10px] text-slate-400">
-                          {draft.organizationName || "جهة غير محددة"}
-                        </span>
-                      </div>
-
-                      <Link
-                        href={`/admin/ai-course?draftId=${idStr}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#123D3A] text-white text-[11px] font-bold shrink-0 hover:bg-[#0E2F2D]"
-                      >
-                        <Sparkles className="w-3 h-3 text-amber-300" />
-                        <span>اعتماد بالـ AI</span>
-                      </Link>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
 
-        {/* Left Column (5 cols): Latest Student Applications directly beside stats */}
-        <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs space-y-3">
+        {/* Left side: Recent Student Requests */}
+        <div className="lg:col-span-5 bg-white border border-slate-200/80 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-2xs space-y-3">
           <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-            <div>
-              <h2 className="text-xs sm:text-sm font-black text-slate-900">
-                أحدث استمارات وطلبات الطلاب
-              </h2>
-              <span className="text-[11px] text-slate-400">تواصل فوري عبر واتساب</span>
-            </div>
-
+            <h3 className="text-xs sm:text-sm font-black text-slate-800 tracking-tight">
+              أحدث طلبات الطلاب
+            </h3>
             <Link
-              href={
-                period === "week"
-                  ? "/admin/users-details?date_filter=week"
-                  : period === "day"
-                  ? "/admin/users-details?date_filter=today"
-                  : period === "month"
-                  ? "/admin/users-details?date_filter=month"
-                  : "/admin/users-details"
-              }
-              className="text-xs font-bold text-[#123D3A] hover:underline flex items-center gap-1"
+              href="/admin/users-details"
+              className="text-xs font-bold text-[#206C63] hover:text-[#123D3A] flex items-center gap-1 transition"
             >
-              <span>كل الطلبات ({periodStudentsCount})</span>
-              <ArrowLeft className="w-3 h-3" />
+              <span>عرض الكل</span>
+              <ChevronLeft className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          <div className="space-y-2">
-            {recentStudents.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 text-xs font-medium">
-                لا توجد طلبات مسجلة {periodLabel}
-              </div>
-            ) : (
-              recentStudents.map((student: any) => {
+          {recentStudents.length === 0 ? (
+            <div className="p-6 text-center text-slate-400 text-xs font-medium">
+              لا توجد طلبات مسجلة {periodLabel}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {recentStudents.slice(0, 4).map((student: any) => {
                 const idStr = student._id.toString();
                 const cleanPhone = formatCleanPhone(student.phone);
+                const studentName = student.fullName || "طالب غير مسمى";
+                const interest = student.interests || "تدريب عام";
+                const district = student.District || "إدلب";
+
                 return (
                   <div
                     key={idStr}
-                    className="p-3 rounded-xl bg-slate-50/70 border border-slate-100 hover:border-slate-200 transition flex items-center justify-between gap-2.5"
+                    className="p-2.5 rounded-xl border border-slate-100 hover:border-[#206C63]/30 hover:bg-slate-50/70 transition flex items-center justify-between gap-2.5"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center shrink-0 font-bold text-xs">
-                        {student.fullName?.charAt(0) || "ط"}
+                      <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-700 border border-purple-100 flex items-center justify-center font-black text-xs shrink-0">
+                        {studentName.charAt(0)}
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-slate-900 truncate max-w-[150px]">
-                          {student.fullName}
-                        </h4>
-                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5 truncate">
-                          <span className="text-[#D58A38] font-semibold truncate max-w-[120px]">
-                            {student.interests || "رغبة عامة"}
-                          </span>
+                        <Link
+                          href={`/admin/users-details?userId=${idStr}`}
+                          className="text-xs font-bold text-slate-900 truncate block hover:text-[#123D3A] transition"
+                        >
+                          {studentName}
+                        </Link>
+                        <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
+                          <span className="truncate">{district}</span>
                           <span>•</span>
-                          <span className="truncate">{student.District || "إدلب"}</span>
+                          <span className="text-amber-800 font-medium truncate max-w-[120px]">
+                            {interest}
+                          </span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="shrink-0">
-                      {cleanPhone ? (
+                    <div className="flex items-center gap-1 shrink-0">
+                      {cleanPhone && (
                         <a
                           href={`https://wa.me/${cleanPhone}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition shadow-2xs"
-                          title="مراسلة واتساب"
+                          className="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200/60 flex items-center justify-center transition shadow-2xs"
+                          title="مراسلة عبر واتساب"
                         >
-                          <MessageCircle className="w-3.5 h-3.5 fill-white/20" />
-                          <span>واتساب</span>
+                          <MessageCircle className="w-3.5 h-3.5" />
                         </a>
-                      ) : (
-                        <Link
-                          href="/admin/users-details"
-                          className="text-[11px] font-bold text-slate-600 hover:text-slate-900 px-2 py-1"
-                        >
-                          عرض
-                        </Link>
                       )}
+                      <Link
+                        href={`/admin?userId=${idStr}`}
+                        className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                        title="عرض الاستمارة"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </Link>
                     </div>
                   </div>
                 );
-              })
-            )}
-          </div>
+              })}
+            </div>
+          )}
         </div>
-      </div>
+      </section>
+
+      {/* 5. SECTION: مسودات وتدريبات بانتظار الاعتماد */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs sm:text-sm font-black text-slate-800 tracking-tight">
+            {pendingDrafts.length > 0 ? "مسودات وتدريبات للمراجعة" : "أحدث التدريبات النشطة"}
+          </h3>
+          <Link
+            href={pendingDrafts.length > 0 ? "/admin/def-courses" : "/admin/courses"}
+            className="text-xs font-bold text-[#206C63] hover:text-[#123D3A] flex items-center gap-1 transition"
+          >
+            <span>عرض الكل</span>
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        {pendingDrafts.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {pendingDrafts.map((draft: any) => {
+              const idStr = draft._id.toString();
+              const draftTitle = draft.title || draft.rawText?.slice(0, 40) || "مسودة دورة تدريبية";
+              const orgName = draft.organizationName || "جهة غير محددة";
+
+              return (
+                <div
+                  key={idStr}
+                  className="group bg-white border border-slate-200/80 rounded-2xl p-4 hover:border-amber-400/60 hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/60">
+                      قيد المراجعة
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      {draft.createdAt ? new Date(draft.createdAt).toLocaleDateString("ar-EG") : ""}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-bold text-slate-900 line-clamp-2 leading-relaxed">
+                      {draftTitle}
+                    </h4>
+                    <span className="text-[11px] text-slate-500 block truncate">
+                      {orgName}
+                    </span>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                    <Link
+                      href={`/admin/ai-course?draftId=${idStr}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#123D3A] hover:bg-[#0E2F2D] text-white text-xs font-bold transition shadow-2xs active:scale-95"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                      <span>اعتماد بالـ AI</span>
+                    </Link>
+
+                    <Link
+                      href={`/admin/def-courses?courseId=${idStr}`}
+                      className="text-[11px] font-bold text-slate-500 hover:text-slate-900"
+                    >
+                      مراجعة
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : recentCourses.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {recentCourses.map((course: any) => {
+              const idStr = course._id.toString();
+              const courseTitle = course.title || "دورة تدريبية";
+              const orgName = course.providingEntity?.name || "منصة تلاقي";
+
+              return (
+                <div
+                  key={idStr}
+                  className="group bg-white border border-slate-200/80 rounded-2xl p-4 hover:border-[#206C63]/40 hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                      نشطة
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      {course.createdAt ? new Date(course.createdAt).toLocaleDateString("ar-EG") : ""}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-bold text-slate-900 line-clamp-2 leading-relaxed">
+                      {courseTitle}
+                    </h4>
+                    <span className="text-[11px] text-slate-500 block truncate">
+                      {orgName}
+                    </span>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                    <Link
+                      href={`/courses/${idStr}`}
+                      target="_blank"
+                      className="text-[11px] font-bold text-[#206C63] hover:text-[#123D3A] flex items-center gap-1 transition"
+                    >
+                      <span>معاينة للطلاب</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+
+                    <Link
+                      href={`/admin/courses?courseId=${idStr}`}
+                      className="text-[11px] font-bold text-slate-600 hover:text-slate-900"
+                    >
+                      إدارة
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="p-8 rounded-2xl bg-white border border-slate-200/80 text-center text-slate-400 text-xs">
+            لا توجد تدريبات متاحة حالياً
+          </div>
+        )}
+      </section>
     </div>
   );
 }

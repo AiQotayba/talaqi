@@ -16,6 +16,10 @@ import {
   X,
   Building2,
   MapPin,
+  Clock,
+  Calendar,
+  Link2,
+  Undo2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +58,94 @@ export default function Step1TrainingMessage({
   const [searchQuery, setSearchQuery] = useState("");
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Default expiry: 7 days in milliseconds from Date.now()
+  const [expiryDays, setExpiryDays] = useState<number>(7);
+
+  // Helper to append or update numeric timestamp ?exp=<timestamp> via Date.now()
+  const applyExpTimestampToUrl = (rawUrl: string, days: number = expiryDays) => {
+    if (!rawUrl) return rawUrl;
+    const timestamp = Date.now() + days * 24 * 60 * 60 * 1000;
+    try {
+      const url = new URL(rawUrl);
+      url.searchParams.set("exp", String(timestamp));
+      return url.toString();
+    } catch {
+      const base = rawUrl.split("?")[0];
+      return `${base}?exp=${timestamp}`;
+    }
+  };
+
+  // Handle duration change
+  const handleExpiryDaysChange = (days: number) => {
+    setExpiryDays(days);
+    if (!link) return;
+    const baseRaw = originalLongUrl || link;
+    if (!baseRaw.includes("/s/")) {
+      const oldLink = link;
+      const updatedUrl = applyExpTimestampToUrl(baseRaw, days);
+      setLink(updatedUrl);
+      if (msg.includes(oldLink)) {
+        setMsg(msg.replaceAll(oldLink, updatedUrl));
+      }
+    }
+  };
+  const [isShortening, setIsShortening] = useState(false);
+  const [originalLongUrl, setOriginalLongUrl] = useState<string | null>(null);
+
+  const handleShortenLink = async () => {
+    if (!link || !link.trim()) {
+      toast.error("يرجى إدخال الرابط أولاً");
+      return;
+    }
+
+    if (link.includes("/s/")) {
+      toast.info("الرابط مختصر بالفعل");
+      return;
+    }
+
+    try {
+      setIsShortening(true);
+      const res = await axios.post("/api/admin/short-links", {
+        originalUrl: link.trim(),
+        title: title.trim() || undefined,
+      });
+
+      if (res.data.success) {
+        const shortUrl = res.data.shortUrl;
+        const oldLink = link;
+        setOriginalLongUrl(oldLink);
+        setLink(shortUrl);
+
+        // Replace long URL in message body
+        if (msg.includes(oldLink)) {
+          setMsg(msg.replaceAll(oldLink, shortUrl));
+        }
+
+        if (res.data.isExisting) {
+          toast.info("تم استرجاع الرابط المختصر الموجود مسبقاً لهذا التدريب");
+        } else {
+          toast.success("تم اختصار الرابط بنجاح وتحديث نص الرسالة");
+        }
+      }
+    } catch (err: any) {
+      const errorMsg = err.response?.data?.message || "فشل اختصار الرابط";
+      toast.error(errorMsg);
+    } finally {
+      setIsShortening(false);
+    }
+  };
+
+  const handleRevertLongUrl = () => {
+    if (!originalLongUrl) return;
+    const currentShortLink = link;
+    setLink(originalLongUrl);
+    if (msg.includes(currentShortLink)) {
+      setMsg(msg.replaceAll(currentShortLink, originalLongUrl));
+    }
+    setOriginalLongUrl(null);
+    toast.success("تمت استعادة الرابط الأصلي");
+  };
 
   // Selected course object
   const selectedCourse = courses.find((c) => c._id === courseId) || null;
@@ -114,7 +206,9 @@ export default function Step1TrainingMessage({
       typeof window !== "undefined" && window.location.origin
         ? window.location.origin
         : "https://talaqi.vercel.app";
-    const courseUrl = `${origin}/courses/${course._id}`;
+    const expTimestamp = Date.now() + expiryDays * 24 * 60 * 60 * 1000;
+    const courseUrl = `${origin}/courses/${course._id}?exp=${expTimestamp}`;
+    setOriginalLongUrl(null);
     setLink(courseUrl);
 
     if (course.keys && Array.isArray(course.keys) && course.keys.length > 0 && onKeywordsLoaded) {
@@ -296,9 +390,9 @@ export default function Step1TrainingMessage({
           )}
         </div>
 
-        {/* 2. Title & Link */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5">
+        {/* 2. Title, Link & Link Expiry */}
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div className="space-y-1.5 sm:col-span-5">
             <Label className="text-xs font-bold text-slate-700">عنوان التدريب</Label>
             <Input
               value={title}
@@ -308,11 +402,39 @@ export default function Step1TrainingMessage({
             />
           </div>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-              <LinkIcon className="w-3.5 h-3.5 text-[#123D3A]" />
-              <span>رابط التدريب أو التسجيل</span>
-            </Label>
+          <div className="space-y-1.5 sm:col-span-4">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                <LinkIcon className="w-3.5 h-3.5 text-[#123D3A]" />
+                <span>رابط التدريب</span>
+              </Label>
+              {link.includes("/s/") ? (
+                <button
+                  type="button"
+                  onClick={handleRevertLongUrl}
+                  className="text-[10px] font-bold text-amber-700 hover:text-amber-900 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 flex items-center gap-1 transition"
+                  title="استعادة الرابط الطويل الكامل"
+                >
+                  <Undo2 className="w-3 h-3" />
+                  <span>استعادة الأصلي</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleShortenLink}
+                  disabled={isShortening || !link.trim()}
+                  className="text-[10px] font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded-md border border-blue-200 flex items-center gap-1 transition disabled:opacity-50"
+                  title="اختصار الرابط إلى رابط ذكي قصير وتحديث الرسالة تلقائياً"
+                >
+                  {isShortening ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Link2 className="w-3 h-3" />
+                  )}
+                  <span>اختصار الرابط</span>
+                </button>
+              )}
+            </div>
             <Input
               value={link}
               onChange={(e) => setLink(e.target.value)}
@@ -320,6 +442,34 @@ export default function Step1TrainingMessage({
               className="h-9 text-xs font-mono font-medium rounded-xl border-slate-200 focus:border-[#123D3A]"
               dir="ltr"
             />
+            {link.includes("/s/") && (
+              <p className="text-[10px] text-emerald-700 font-bold flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" />
+                <span>رابط مختصر ذكي ومفعل لتتبع النقرات</span>
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-3">
+            <Label
+              className="text-xs font-bold text-slate-700 flex items-center gap-1"
+              title="يخفي زر طلب الدورة وتسجيل الاهتمام خلال هذه المدة لمنع تشتت الطلاب وتوجيههم للتسجيل المباشر فقط"
+            >
+              <Clock className="w-3.5 h-3.5 text-[#D58A38]" />
+              <span>صلاحية الرابط (Date.now)</span>
+            </Label>
+            <select
+              value={expiryDays}
+              onChange={(e) => handleExpiryDaysChange(Number(e.target.value))}
+              className="h-9 w-full px-3 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 focus:border-[#123D3A] focus:bg-white transition cursor-pointer"
+              title="المدة التي يتم خلالها إخفاء زر الاهتمام وتوجيه الطلاب للتسجيل المباشر عبر بارامتر أرقام Date.now"
+            >
+              <option value={7}>أسبوع واحد (7 أيام - موصى به)</option>
+              <option value={3}>3 أيام</option>
+              <option value={5}>5 أيام</option>
+              <option value={10}>10 أيام</option>
+              <option value={14}>أسبوعين (14 يوماً)</option>
+            </select>
           </div>
         </div>
 

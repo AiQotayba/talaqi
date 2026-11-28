@@ -180,9 +180,10 @@ export default function AdminCoursesPage() {
           );
         }
 
+        const currencySymbol = row.pricing?.currency === "TRY" ? "₺" : row.pricing?.currency === "SYP" ? "ل.س" : "$";
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-blue-50 text-blue-800 border border-blue-200/60 font-mono">
-            {cost} $
+            {cost.toLocaleString("ar-SY")} {currencySymbol}
           </span>
         );
       },

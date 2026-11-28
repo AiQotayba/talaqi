@@ -224,7 +224,7 @@ export default function Step3WhatsAppDispatch({
     const isMobile = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const waUrl = isMobile
       ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(personalized)}`
-      : `https://web.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(personalized)}`;
+      : `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(personalized)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
     markAsSent(student._id);
   };
@@ -292,27 +292,24 @@ export default function Step3WhatsAppDispatch({
             <button
               type="button"
               onClick={() => setStatusFilter("all")}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
-                statusFilter === "all" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600"
-              }`}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${statusFilter === "all" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600"
+                }`}
             >
               الكل ({totalCount})
             </button>
             <button
               type="button"
               onClick={() => setStatusFilter("pending")}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
-                statusFilter === "pending" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600"
-              }`}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${statusFilter === "pending" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600"
+                }`}
             >
               بانتظار الإرسال ({totalCount - sentCount})
             </button>
             <button
               type="button"
               onClick={() => setStatusFilter("sent")}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
-                statusFilter === "sent" ? "bg-white text-emerald-800 shadow-2xs" : "text-slate-600"
-              }`}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${statusFilter === "sent" ? "bg-white text-emerald-800 shadow-2xs" : "text-slate-600"
+                }`}
             >
               تمت المراسلة ✓ ({sentCount})
             </button>
@@ -351,19 +348,17 @@ export default function Step3WhatsAppDispatch({
             return (
               <div
                 key={student._id}
-                className={`bg-white border rounded-2xl p-3.5 sm:px-4 sm:py-3 shadow-2xs transition ${
-                  isSent ? "border-emerald-200 bg-emerald-50/20" : "border-slate-200/90"
-                }`}
+                className={`bg-white border rounded-2xl p-3.5 sm:px-4 sm:py-3 shadow-2xs transition ${isSent ? "border-emerald-200 bg-emerald-50/20" : "border-slate-200/90"
+                  }`}
               >
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                   {/* Student Identity: Name + Location (Phone removed as requested) */}
                   <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${
-                        isSent
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${isSent
                           ? "bg-emerald-600 text-white"
                           : "bg-[#123D3A]/10 text-[#123D3A]"
-                      }`}
+                        }`}
                     >
                       {isSent ? <Check className="w-4 h-4" /> : student.fullName?.charAt(0) || "ط"}
                     </div>
@@ -462,11 +457,10 @@ export default function Step3WhatsAppDispatch({
                     <Button
                       type="button"
                       onClick={(e) => handleOpenWhatsApp(student, e)}
-                      className={`rounded-xl h-8 px-3 text-xs font-black flex items-center gap-1.5 shadow-2xs transition active:scale-95 ${
-                        isSent
+                      className={`rounded-xl h-8 px-3 text-xs font-black flex items-center gap-1.5 shadow-2xs transition active:scale-95 ${isSent
                           ? "bg-emerald-700 hover:bg-emerald-800 text-white"
                           : "bg-emerald-600 hover:bg-emerald-700 text-white"
-                      }`}
+                        }`}
                     >
                       <MessageCircle className="w-3.5 h-3.5 fill-white/20" />
                       <span>{isSent ? "إعادة إرسال" : "إرسال واتساب"}</span>
@@ -477,11 +471,10 @@ export default function Step3WhatsAppDispatch({
                     <button
                       type="button"
                       onClick={(e) => toggleSentStatus(student._id, e)}
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center border text-xs transition ${
-                        isSent
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center border text-xs transition ${isSent
                           ? "border-emerald-300 text-emerald-700 bg-emerald-50"
                           : "border-slate-200 text-slate-300 hover:text-slate-600"
-                      }`}
+                        }`}
                       title={isSent ? "إلغاء التحديد" : "تحديد كمكتمل"}
                     >
                       <Check className="w-3.5 h-3.5" />

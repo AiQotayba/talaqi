@@ -40,11 +40,30 @@ export default function AddCourse({ nextStep, prevStep, draftId }: AddCourseProp
   const [isUploadingImage, setIsUploadingImage] = useState<boolean>(false);
   const [imageMsg, setImageMsg] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [currency, setCurrency] = useState<string>("USD");
   const token = JsCookie.get("authorization");
 
   useEffect(() => {
     if (Course && Object.keys(Course).length > 0) {
-      reset(Course);
+      const rawStart = Course.ageEligibility?.start ?? Course.age?.start;
+      const rawEnd = Course.ageEligibility?.end ?? Course.age?.end;
+      const hasAge = (Number(rawStart) > 0) || (Number(rawEnd) > 0 && Number(rawEnd) < 100);
+
+      reset({
+        ...Course,
+        age: hasAge
+          ? {
+              start: Number(rawStart) > 0 ? Number(rawStart) : "",
+              end: Number(rawEnd) > 0 ? Math.min(100, Number(rawEnd)) : "",
+            }
+          : { start: "", end: "" },
+      });
+
+      if (Course.pricing?.currency) {
+        setCurrency(Course.pricing.currency);
+      } else if (Course.currency) {
+        setCurrency(Course.currency);
+      }
       if (typeof Course.image === "string" && Course.image.trim() && Course.image !== "[object Object]") {
         setImageUrl(Course.image.trim());
       }
@@ -58,10 +77,14 @@ export default function AddCourse({ nextStep, prevStep, draftId }: AddCourseProp
       // ضمان أن حقل الصورة هو رابط نصي صالح أو فارغ (وليس كائن FileList)
       const resolvedImage = typeof imageUrl === "string" ? imageUrl.trim() : "";
 
-      // استبعاد أي قيمة كائنية قد تكون سُجلت لـ image من formState
-      const { image: _ignoredImage, ...cleanData } = data;
+      // استبعاد أي قيمة كائنية قد تكون سُجلت لـ image أو age من formState
+      const { image: _ignoredImage, age: _ignoredAge, ageEligibility: _ignoredAgeElig, ...cleanData } = data;
 
-      const payload = {
+      const startNum = Number(data.age?.start);
+      const endNum = Number(data.age?.end);
+      const hasAgeConstraint = (startNum > 0) || (endNum > 0 && endNum < 100);
+
+      const payload: any = {
         ...cleanData,
         image: resolvedImage,
         status: "published",
@@ -76,10 +99,18 @@ export default function AddCourse({ nextStep, prevStep, draftId }: AddCourseProp
         pricing: {
           isFree: Number(data.price) === 0 || !data.price,
           cost: Number(data.price) || 0,
-          currency: "USD",
+          currency: currency || "USD",
           stipendProvided: false,
         },
       };
+
+      if (hasAgeConstraint) {
+        payload.ageEligibility = {
+          start: Math.min(100, Math.max(0, startNum || 0)),
+          end: Math.min(100, Math.max(0, endNum || 100)),
+        };
+        payload.age = payload.ageEligibility;
+      }
 
       const url = `/api/admin/courses`;
       const headers: Record<string, string> = {};
@@ -184,20 +215,39 @@ export default function AddCourse({ nextStep, prevStep, draftId }: AddCourseProp
             validation={{ required: "الجهة المنظمة مطلوبة" }}
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FormField
-              label="الموقع أو المدينة"
-              name="location"
-              type="text"
-              placeholder="مثال: إدلب المدينة / سرمدا"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+            <div className="sm:col-span-6">
+              <FormField
+                label="الموقع أو المدينة"
+                name="location"
+                type="text"
+                placeholder="مثال: إدلب المدينة / سرمدا"
+              />
+            </div>
 
-            <FormField
-              label="الرسوم (0 للدورات المجانية بالكامل)"
-              name="price"
-              type="number"
-              placeholder="0 = مجاني"
-            />
+            <div className="sm:col-span-3">
+              <FormField
+                label="الرسوم (0 = مجاني)"
+                name="price"
+                type="number"
+                placeholder="0"
+              />
+            </div>
+
+            <div className="sm:col-span-3 space-y-1.5">
+              <label className="block text-xs font-bold text-slate-800">
+                العملة
+              </label>
+              <select
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                className="w-full text-xs font-bold px-3 py-2.5 rounded-xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#123D3A]/20 focus:border-[#123D3A] transition cursor-pointer"
+              >
+                <option value="USD">دولار أمريكي ($)</option>
+                <option value="TRY">ليرة تركية (₺)</option>
+                <option value="SYP">ليرة سورية (ل.س)</option>
+              </select>
+            </div>
           </div>
 
           <FormField
@@ -212,16 +262,20 @@ export default function AddCourse({ nextStep, prevStep, draftId }: AddCourseProp
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex gap-2">
               <FormField
-                label="أدنى عمر"
+                label="أدنى عمر (اختياري)"
                 name="age.start"
                 type="number"
-                placeholder="16"
+                min={0}
+                max={100}
+                placeholder="مثال: 16"
               />
               <FormField
-                label="أقصى عمر"
+                label="أقصى عمر (حد أقصى 100)"
                 name="age.end"
                 type="number"
-                placeholder="40"
+                min={0}
+                max={100}
+                placeholder="مثال: 35"
               />
             </div>
 
@@ -302,30 +356,33 @@ export default function AddCourse({ nextStep, prevStep, draftId }: AddCourseProp
               (imageUrl.startsWith("http") ||
                 imageUrl.startsWith("/api/blob") ||
                 imageUrl.startsWith("/")) && (
-              <div className="relative mt-2 inline-flex items-center gap-3 p-2 rounded-xl bg-white border border-slate-200 shadow-2xs">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={imageUrl}
-                  alt="معاينة البوستر"
-                  className="w-14 h-14 object-cover rounded-lg border border-slate-100"
-                />
-                <div className="text-right">
-                  <p className="text-xs font-bold text-slate-800">تم اعتماد الصورة</p>
-                  <p className="text-[10px] text-slate-400 max-w-[220px] truncate" dir="ltr">
-                    {imageUrl}
-                  </p>
+              <div className="relative mt-2 p-3 rounded-2xl bg-slate-900/5 border border-slate-200">
+                <div className="w-full flex items-center justify-center max-h-[340px] overflow-hidden rounded-xl bg-white border border-slate-100 p-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={imageUrl}
+                    alt="معاينة البوستر"
+                    className="w-full max-h-[320px] object-contain rounded-lg"
+                  />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setImageUrl("");
-                    setImageMsg("");
-                  }}
-                  className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition"
-                  title="إزالة الصورة"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="mt-2.5 flex items-center justify-between">
+                  <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    تم اعتماد وتثبيت صورة التدريب
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImageUrl("");
+                      setImageMsg("");
+                    }}
+                    className="flex items-center gap-1 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1 rounded-lg transition"
+                    title="إزالة الصورة"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>إزالة الصورة</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>

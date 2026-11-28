@@ -33,6 +33,7 @@ interface CourseItem {
   pricing?: {
     isFree?: boolean;
     cost?: number;
+    currency?: string;
   };
   providingEntity?: {
     name?: string;
@@ -165,7 +166,14 @@ function CourseCard({ course }: { course: CourseItem }) {
 
   const displayLocation = isOnline ? 'أونلاين' : (location || locationDetails?.city || 'إدلب');
   const isFree = pricing?.isFree ?? (!pricing?.cost || pricing.cost === 0);
-  const priceDisplay = isFree ? 'مجانية' : `${pricing?.cost} $`;
+  const currencySymbol = pricing?.currency === 'TRY' ? '₺' : pricing?.currency === 'SYP' ? 'ل.س' : '$';
+  const priceDisplay = isFree
+    ? 'مجانية'
+    : pricing?.currency === 'TRY'
+      ? `${Number(pricing?.cost).toLocaleString('ar-SY')} ₺`
+      : pricing?.currency === 'SYP'
+        ? `${Number(pricing?.cost).toLocaleString('ar-SY')} ل.س`
+        : `${pricing?.cost} $`;
   const entityName = providingEntity?.name || '';
   const durationText = durationHours ? `${durationHours} ساعة` : 'مكثف';
 
@@ -174,14 +182,14 @@ function CourseCard({ course }: { course: CourseItem }) {
       href={`/courses/${_id}`}
       className="group flex flex-col bg-white rounded-2xl border border-slate-200 hover:border-[#123D3A] overflow-hidden shadow-xs hover:shadow-xl hover:shadow-slate-200/60 transition-all duration-200"
     >
-      {/* Thumbnail */}
-      <div className="relative h-44 w-full overflow-hidden bg-slate-100">
+      {/* Thumbnail: Flexible Aspect Ratio + Grayscale with Hover Transition */}
+      <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full min-h-[170px] overflow-hidden bg-slate-100">
         {image && image.length > 5 ? (
           <img
             loading="lazy"
             src={image}
             alt={title}
-            className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
+            className="w-full h-full object-cover filter grayscale contrast-90 group-hover:grayscale-0 group-hover:contrast-100 group-hover:scale-105 transition-all duration-300 ease-out"
           />
         ) : (
           <div className="w-full h-full bg-gradient-to-tr from-slate-100 to-slate-200 flex items-center justify-center text-slate-400">

@@ -129,11 +129,18 @@ export async function POST(req: NextRequest) {
     }
 
     // 4. مطابقة الفئة العمرية
-    if (!body.ageEligibility && body.age) {
+    const rawAge = body.ageEligibility || body.age;
+    const startAge = Number(rawAge?.start);
+    const endAge = Number(rawAge?.end);
+    if (startAge > 0 || (endAge > 0 && endAge < 100)) {
       body.ageEligibility = {
-        start: Number(body.age.start) || 0,
-        end: Number(body.age.end) || 100,
+        start: Math.min(100, Math.max(0, startAge || 0)),
+        end: Math.min(100, Math.max(0, endAge || 100)),
       };
+      body.age = body.ageEligibility;
+    } else {
+      delete body.age;
+      delete body.ageEligibility;
     }
 
     // 5. مطابقة الجنسيات
@@ -157,6 +164,24 @@ export async function POST(req: NextRequest) {
       body.providingEntity = {
         name: body.center || 'جهة تدريبية',
         logo: '',
+      };
+    }
+
+    // 8. تسوية العملة والرسوم (دعم USD و TRY و SYP)
+    const normalizeCurrency = (curr?: string) => {
+      if (curr === 'TRY') return 'TRY';
+      if (curr === 'SYP') return 'SYP';
+      return 'USD';
+    };
+
+    if (body.pricing) {
+      body.pricing.currency = normalizeCurrency(body.pricing.currency || body.currency);
+    } else if (body.price !== undefined) {
+      const cost = Number(body.price) || 0;
+      body.pricing = {
+        isFree: cost === 0,
+        cost,
+        currency: normalizeCurrency(body.currency),
       };
     }
 

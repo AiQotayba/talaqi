@@ -58,20 +58,32 @@ export default function PeriodSelector({
   return (
     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
       <div className="flex items-center gap-2">
-        <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden sm:inline">
-          نطاق المؤشرات:
-        </span>
         <Select value={selectedPeriod} onValueChange={handlePeriodChange}>
-          <SelectTrigger className="w-[170px] h-9 text-xs font-bold bg-white rounded-xl border-slate-200">
-            <SelectValue placeholder="اختر النطاق الزمني" />
+          <SelectTrigger className="w-[145px] sm:w-[160px] h-8 sm:h-9 text-xs font-bold bg-white rounded-xl border-slate-200 shadow-2xs">
+            <div className="flex items-center gap-1.5 text-slate-700">
+              <Calendar className="w-3.5 h-3.5 text-[#206C63] shrink-0" />
+              <SelectValue placeholder="اختر النطاق الزمني" />
+            </div>
           </SelectTrigger>
-          <SelectContent className="text-right">
-            <SelectItem value="day">يومي (اليوم)</SelectItem>
-            <SelectItem value="week">أسبوعي (هذا الأسبوع)</SelectItem>
-            <SelectItem value="month">شهري (هذا الشهر)</SelectItem>
-            <SelectItem value="30days">آخر 30 يوماً</SelectItem>
-            <SelectItem value="custom">نطاق مخصص (تاريخ)</SelectItem>
-            <SelectItem value="all">جميع الفترات (شامل)</SelectItem>
+          <SelectContent className="text-right" align="end">
+            <SelectItem value="day" className="text-xs font-bold">
+              اليوم
+            </SelectItem>
+            <SelectItem value="week" className="text-xs font-bold">
+              هذا الأسبوع
+            </SelectItem>
+            <SelectItem value="month" className="text-xs font-bold">
+              هذا الشهر
+            </SelectItem>
+            <SelectItem value="30days" className="text-xs font-bold">
+              آخر 30 يوماً
+            </SelectItem>
+            <SelectItem value="custom" className="text-xs font-bold">
+              نطاق مخصص
+            </SelectItem>
+            <SelectItem value="all" className="text-xs font-bold">
+              كافة الفترات
+            </SelectItem>
           </SelectContent>
         </Select>
       </div>

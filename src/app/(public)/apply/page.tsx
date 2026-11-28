@@ -28,7 +28,7 @@ import CountryPhoneInput, { isValidPhoneNumber } from '@/components/forms-client
 import { ApplyFormSkeleton } from '@/components/ui/skeleton';
 
 // 4 مهارات رئيسية شائعة للاختيار التفاعلي المتعدد (حد أقصى 4 مقترحات تطبيقاً لفلسفة المنصة)
-const POPULAR_SKILLS = [
+export const POPULAR_SKILLS = [
   'اللغة الإنجليزية',
   'الحاسوب و ICDL',
   'التمريض والإسعافات الأولية',
@@ -36,7 +36,7 @@ const POPULAR_SKILLS = [
 ];
 
 // المناطق والتجمعات السكانية في إدلب والشمال السوري
-const POPULAR_LOCATIONS = [
+export const POPULAR_LOCATIONS = [
   'مدينة إدلب',
   'سرمدا',
   'الدانا',

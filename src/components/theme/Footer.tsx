@@ -3,7 +3,7 @@ import Logo from "./Logo";
 
 export default function Footer() {
     return (
-        <footer className="w-full bg-[#F8F8F5] border-t border-[#A9B5B0]/30 pt-12 pb-10 sm:pt-16 sm:pb-12 px-4 sm:px-8 mt-16 sm:mt-24 text-right" dir="rtl">
+        <footer id="site-footer" className="w-full bg-[#F8F8F5] border-t border-[#A9B5B0]/30 pt-10 pb-8 sm:pt-12 sm:pb-10 px-4 sm:px-8 mt-6 sm:mt-10 text-right" dir="rtl">
             <div className="max-w-6xl mx-auto space-y-8 sm:space-y-10">
 
                 {/* Upper Section: Brand, Brief & Main Navigation */}
