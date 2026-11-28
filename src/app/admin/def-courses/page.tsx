@@ -68,8 +68,9 @@ export default function AdminDefCoursesPage() {
   };
 
   const handleView = (draft: DefCourseRecord) => {
-    setSelectedDraft(draft);
-    setDialogOpen(true);
+    const params = new URLSearchParams(searchParams?.toString() || "");
+    params.set("draftId", draft._id);
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
   const handleEdit = (draft: DefCourseRecord) => {
@@ -87,18 +88,29 @@ export default function AdminDefCoursesPage() {
       sortable: false,
       render: (_, row) => {
         const imgUrl = row.image;
+        const hasValidImg =
+          typeof imgUrl === "string" &&
+          (imgUrl.startsWith("http") ||
+            imgUrl.startsWith("/api/blob") ||
+            imgUrl.startsWith("/"));
+
         return (
-          <div className="w-16 h-11 rounded-lg bg-slate-100 overflow-hidden border border-slate-200/80 shrink-0 flex items-center justify-center relative">
-            {imgUrl && imgUrl.startsWith("http") ? (
+          <div className="w-14 h-10 rounded-lg bg-slate-100 overflow-hidden border border-slate-200/80 shrink-0 flex items-center justify-center relative shadow-2xs">
+            {hasValidImg ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={imgUrl}
                 alt={row.title || "مسودة"}
                 className="w-full h-full object-cover"
                 loading="lazy"
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
               />
             ) : (
-              <FileEdit className="w-4 h-4 text-slate-400" />
+              <div className="w-full h-full bg-gradient-to-br from-purple-50 to-indigo-50 flex items-center justify-center text-purple-400">
+                <FileEdit className="w-4 h-4" />
+              </div>
             )}
           </div>
         );

@@ -16,6 +16,9 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get('search')?.trim();
     const pricingFilter = searchParams.get('pricing');
     const statusFilter = searchParams.get('status');
+    const centerFilter = searchParams.get('center');
+    const periodFilter = searchParams.get('period');
+    const locationTypeFilter = searchParams.get('locationType');
     const sortField = searchParams.get('sort_field') || 'createdAt';
     const sortOrder = searchParams.get('sort_order') === 'asc' ? 1 : -1;
 
@@ -34,6 +37,40 @@ export async function GET(req: NextRequest) {
           { keys: regex },
         ],
       });
+    }
+
+    // Organizing Entity (Center) filter
+    if (centerFilter && centerFilter !== 'all') {
+      const centerRegex = new RegExp(`^${centerFilter.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, 'i');
+      conditions.push({
+        $or: [
+          { 'providingEntity.name': centerRegex },
+          { center: centerRegex },
+        ],
+      });
+    }
+
+    // Published Date / Period filter
+    if (periodFilter && periodFilter !== 'all') {
+      const now = new Date();
+      let start: Date | null = null;
+      if (periodFilter === 'today') {
+        start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+      } else if (periodFilter === 'week') {
+        start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      } else if (periodFilter === 'month') {
+        start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
+      } else if (periodFilter === '30days') {
+        start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      }
+      if (start) {
+        conditions.push({ createdAt: { $gte: start } });
+      }
+    }
+
+    // Location Type filter (online, in_person, hybrid)
+    if (locationTypeFilter && locationTypeFilter !== 'all') {
+      conditions.push({ locationType: locationTypeFilter });
     }
 
     // Pricing filter
@@ -70,14 +107,17 @@ export async function GET(req: NextRequest) {
 
     const skip = (page - 1) * limit;
 
-    const [total, data] = await Promise.all([
+    const [total, data, rawCenters] = await Promise.all([
       Course.countDocuments(query),
       Course.find(query)
         .sort(sortOption)
         .skip(skip)
         .limit(limit)
         .lean(),
+      Course.distinct('providingEntity.name', { deleteState: { $ne: true } }),
     ]);
+
+    const distinctCenters = Array.from(new Set(rawCenters.filter(Boolean)));
 
     return NextResponse.json({
       isError: false,
@@ -87,6 +127,7 @@ export async function GET(req: NextRequest) {
         last_page: Math.ceil(total / limit) || 1,
         per_page: limit,
         total,
+        centers: distinctCenters,
       },
     });
   } catch (error: any) {

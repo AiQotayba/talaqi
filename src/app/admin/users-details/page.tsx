@@ -157,7 +157,7 @@ export default function AdminUsersDetailsPage() {
       typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const waUrl = isMobileDevice
       ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(waCustomMessage)}`
-      : `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(waCustomMessage)}`;
+      : `https://api  .whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(waCustomMessage)}`;
 
     window.open(waUrl, "_blank", "noopener,noreferrer");
     setWaPreviewStudent(null);

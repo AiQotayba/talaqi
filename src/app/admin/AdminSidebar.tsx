@@ -74,7 +74,7 @@ const NAVIGATION_HUBS: NavSectionDef[] = [
       {
         id: "def-courses",
         title: "المسودات والمراجعة",
-        href: "/admin/def-courses",
+        href: "/admin/courses?tab=drafts",
         icon: FileEdit,
         badge: "مراجعة",
         badgeColor: "bg-amber-100 text-amber-800",
@@ -82,7 +82,7 @@ const NAVIGATION_HUBS: NavSectionDef[] = [
       {
         id: "sections",
         title: "أقسام وتصنيفات الدورات",
-        href: "/admin/sections",
+        href: "/admin/courses?tab=sections",
         icon: Layers,
       },
       {

@@ -6,6 +6,7 @@ import CourseDetailsDialog from "./CourseDetailsDialog";
 import UserDetailsDialog from "./UserDetailsDialog";
 import EditCourseDialog from "./EditCourseDialog";
 import CenterFormDialog from "./CenterFormDialog";
+import DefCourseDetailsDialog from "./DefCourseDetailsDialog";
 
 function AdminGlobalDialogsContent() {
   const router = useRouter();
@@ -13,6 +14,7 @@ function AdminGlobalDialogsContent() {
   const searchParams = useSearchParams();
 
   const courseId = searchParams?.get("courseId") || null;
+  const draftId = searchParams?.get("draftId") || null;
   const userId = searchParams?.get("userId") || searchParams?.get("studentId") || null;
   const editCourseId = searchParams?.get("editCourseId") || null;
   const centerId = searchParams?.get("centerId") || null;
@@ -42,13 +44,19 @@ function AdminGlobalDialogsContent() {
         onEdit={handleEditCourseFromDetails}
       />
 
-      {/* 2. Global Student/User Details Dialog */}
+      {/* 2. Global Draft Course View Dialog */}
+      <DefCourseDetailsDialog
+        draftId={draftId}
+        onClose={() => clearParams(["draftId"])}
+      />
+
+      {/* 3. Global Student/User Details Dialog */}
       <UserDetailsDialog
         userId={userId}
         onClose={() => clearParams(["userId", "studentId"])}
       />
 
-      {/* 3. Global Edit Course Dialog */}
+      {/* 4. Global Edit Course Dialog */}
       <EditCourseDialog
         courseId={editCourseId}
         onClose={() => clearParams(["editCourseId"])}
@@ -57,7 +65,7 @@ function AdminGlobalDialogsContent() {
         }}
       />
 
-      {/* 4. Global Center / Partner Form Dialog (Add & Edit) */}
+      {/* 5. Global Center / Partner Form Dialog (Add & Edit) */}
       <CenterFormDialog
         centerId={centerId}
         isOpen={Boolean(centerId || newCenter)}

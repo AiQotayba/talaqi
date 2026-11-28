@@ -456,7 +456,7 @@ export default function Step1TrainingMessage({
               title="يخفي زر طلب الدورة وتسجيل الاهتمام خلال هذه المدة لمنع تشتت الطلاب وتوجيههم للتسجيل المباشر فقط"
             >
               <Clock className="w-3.5 h-3.5 text-[#D58A38]" />
-              <span>صلاحية الرابط (Date.now)</span>
+              <span>صلاحية الرابط</span>
             </Label>
             <select
               value={expiryDays}
@@ -577,22 +577,20 @@ export default function Step1TrainingMessage({
             <button
               type="button"
               onClick={() => setPreviewGender("female")}
-              className={`px-2 py-0.5 rounded-md transition ${
-                previewGender === "female"
+              className={`px-2 py-0.5 rounded-md transition ${previewGender === "female"
                   ? "bg-white text-emerald-800 shadow-2xs font-black"
                   : "text-slate-600 hover:text-slate-900"
-              }`}
+                }`}
             >
               👩 آية (مؤنث)
             </button>
             <button
               type="button"
               onClick={() => setPreviewGender("male")}
-              className={`px-2 py-0.5 rounded-md transition ${
-                previewGender === "male"
+              className={`px-2 py-0.5 rounded-md transition ${previewGender === "male"
                   ? "bg-white text-[#123D3A] shadow-2xs font-black"
                   : "text-slate-600 hover:text-slate-900"
-              }`}
+                }`}
             >
               👨 أحمد (مذكر)
             </button>
